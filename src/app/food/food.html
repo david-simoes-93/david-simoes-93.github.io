@@ -1,0 +1,138 @@
+<main class="food">
+  <h1 class="food-heading">Food</h1>
+  <p class="food-intro">All the foods that the Wife and I have eaten across the globe.</p>
+
+  <form class="filters" role="search" (submit)="$event.preventDefault()">
+    <input
+      #search
+      type="search"
+      aria-label="Search dishes"
+      placeholder="Search a dish, ingredient, restaurant or city"
+      [value]="query()"
+      (input)="query.set(search.value)"
+    />
+    <select #country aria-label="Cuisine" (change)="cuisine.set(country.value)">
+      <option value="" [selected]="!cuisine()">All cuisines</option>
+      @for (c of cuisines; track c.id) {
+        <option [value]="c.name" [selected]="c.name === cuisine()">{{ c.flag }} {{ c.name }} ({{ c.count }})</option>
+      }
+    </select>
+    <label>
+      <input #mine type="checkbox" [checked]="onlyMine()" (change)="onlyMine.set(mine.checked)" />
+      Only our own photos
+    </label>
+  </form>
+
+  <p class="count" aria-live="polite">
+    @if (visible().length === total) {
+      {{ total }} dishes
+    } @else {
+      {{ visible().length }} of {{ total }} dishes
+      <button type="button" class="clear" (click)="clear()">Show all</button>
+    }
+  </p>
+
+  <ul class="grid">
+    @for (dish of pageCards(); track dish.id) {
+      <li class="card">
+        <button type="button" class="photo" [attr.aria-label]="'Enlarge photo of ' + dish.name" (click)="openPhoto(dish)">
+          <img [src]="'assets/food/thumb/' + dish.photo" [alt]="dish.name" loading="lazy" decoding="async" />
+          @if (dish.notMyPhoto) {
+            <span class="badge">Not our photo</span>
+          }
+        </button>
+
+        <div class="details">
+          <h2>{{ dish.name }}</h2>
+
+          @if (dish.items.length > 1) {
+            <ul class="items">
+              @for (item of dish.items; track $index) {
+                <li>
+                  @if (item.original) {
+                    <span class="original">{{ item.original }}{{ item.name ? ' (' + item.name + ')' : '' }}</span>
+                  } @else if (item.name) {
+                    <span class="original">{{ item.name }}</span>
+                  }
+                  @if (item.meaning) {
+                    <span class="meaning">{{ item.meaning }}</span>
+                  }
+                </li>
+              }
+            </ul>
+          } @else {
+            @for (item of dish.items; track $index) {
+              @if (item.original) {
+                <p class="original">{{ item.original }}</p>
+              }
+              @if (item.meaning) {
+                <p class="meaning">{{ item.meaning }}</p>
+              }
+            }
+          }
+
+          <div class="tags">
+            @for (c of dish.cuisines; track c.id) {
+              <button type="button" (click)="pickCuisine(c.name)">{{ c.flag }} {{ c.name }}</button>
+            }
+            @if (dish.homemade) {
+              <span>🏠 Homemade</span>
+            }
+          </div>
+
+          <p class="where">
+            <time [attr.datetime]="dish.date">{{ dish.date | date: 'MMMM y' }}</time>
+            @if (dish.restaurant; as r) {
+              <span class="restaurant">
+                @if (r.name && r.url) {
+                  <a [href]="r.url" target="_blank" rel="noopener">{{ r.name }}</a>
+                } @else if (r.name) {
+                  {{ r.name }}
+                }
+              </span>
+              @if (r.map) {
+                <a [href]="r.map" target="_blank" rel="noopener" title="Open in Google Maps">📍 {{ r.location || 'Map' }}</a>
+              } @else if (r.location) {
+                <span>{{ r.location }}</span>
+              }
+            }
+            @if (dish.recipe) {
+              <a [href]="dish.recipe" target="_blank" rel="noopener">Recipe</a>
+            }
+          </p>
+        </div>
+      </li>
+    } @empty {
+      <li class="empty">No dishes match these filters.</li>
+    }
+  </ul>
+
+  @if (pageCount() > 1) {
+    <nav class="pages" aria-label="Pages">
+      <button type="button" [disabled]="page() === 1" (click)="goToPage(page() - 1)">‹ Previous</button>
+      @for (n of pageLinks(); track $index) {
+        @if (n) {
+          <button
+            type="button"
+            [attr.aria-label]="'Page ' + n"
+            [attr.aria-current]="n === page() ? 'page' : null"
+            (click)="goToPage(n)"
+          >
+            {{ n }}
+          </button>
+        } @else {
+          <span aria-hidden="true">…</span>
+        }
+      }
+      <button type="button" [disabled]="page() === pageCount()" (click)="goToPage(page() + 1)">Next ›</button>
+    </nav>
+  }
+
+  <dialog #dialog aria-label="Photo" (click)="closePhoto()" (close)="opened.set(undefined)">
+    @if (opened(); as dish) {
+      <img [src]="'assets/food/full/' + dish.photo" [alt]="dish.name" />
+      <p>{{ dish.name }}</p>
+      <button type="button" aria-label="Close photo">&times;</button>
+    }
+  </dialog>
+</main>

@@ -4,6 +4,7 @@ import { App } from './app';
 import { AboutMe } from './about-me/about-me';
 import { RouterModule } from '@angular/router';
 import { routes } from './app.routes';
+import { Home } from './home/home';
 import { Header } from './header/header';
 import { Footer } from './footer/footer';
 import { Education } from './education/education';
@@ -23,6 +24,7 @@ import { SafeUrlPipe } from './career-card/safe-url.pipe';
 @NgModule({
   declarations: [
     App,
+    Home,
     AboutMe,
     Header,
     Footer,

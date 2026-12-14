@@ -12,8 +12,7 @@ export class Hobbies {
       title: 'Food Blog',
       description:
         'All the foods that the Wife and I have eaten across the globe.',
-      link: 'https://davidsimoesfood.wordpress.com/',
-      embed: `<iframe src="https://davidsimoesfood.wordpress.com/caroussel/" frameborder="0"></iframe>`,
+      link: 'food',
     },
     {
       title: 'Book Worm',

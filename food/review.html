@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Food review</title>
+<style>
+  :root { --blue: #0077b6; --mine: #ffe3a8; --mine-edge: #d98e00; --blog: #e3f4e4; --blog-edge: #7fb886; --missing: #ffd9d6; --missing-edge: #d9534a; }
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 16px/1.45 system-ui, sans-serif; color: #1c2730; background: #f3f6f8; }
+  header { position: sticky; top: 0; z-index: 2; padding: 0.7rem 1rem; background: #fff; border-bottom: 1px solid #d5dee4; }
+  header > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; max-width: 1250px; margin: 0 auto; }
+  .tabs button { padding: 0.45rem 0.9rem; border: 1px solid var(--blue); background: #fff; color: var(--blue); font: inherit; cursor: pointer; }
+  .tabs button:first-child { border-radius: 6px 0 0 6px; } .tabs button:last-child { border-radius: 0 6px 6px 0; }
+  .tabs button + button { border-left: 0; }
+  .tabs button[aria-pressed=true] { background: var(--blue); color: #fff; }
+  .key { display: inline-block; padding: 0.1rem 0.55rem; border: 1px solid; border-radius: 4px; font-size: 0.9rem; }
+  .mine { background: var(--mine); border-color: var(--mine-edge); }
+  .blog { background: var(--blog); border-color: var(--blog-edge); }
+  .missing { background: var(--missing); border-color: var(--missing-edge); }
+  main { max-width: 1250px; margin: 0 auto; padding: 1rem; }
+  .intro { margin-bottom: 1rem; color: #47565f; }
+  h2 { margin: 1.5rem 0 0.6rem; font-size: 1.15rem; }
+  .card { display: grid; grid-template-columns: 260px 1fr; gap: 1rem; margin-bottom: 1rem; padding: 1rem; border: 1px solid #d5dee4; border-radius: 8px; background: #fff; }
+  .card.done { opacity: 0.55; }
+  .photos a.photo { display: block; margin-bottom: 0.4rem; }
+  .photos img { display: block; width: 100%; max-height: 260px; object-fit: cover; border-radius: 6px; background: #e6ecef; }
+  .photos p { font-size: 0.9rem; color: #47565f; }
+  a { color: var(--blue); }
+  label { display: block; margin-bottom: 0.6rem; font-size: 0.85rem; color: #47565f; }
+  input, textarea { display: block; width: 100%; margin-top: 0.15rem; padding: 0.45rem 0.6rem; border: 1px solid #b9c6ce; border-radius: 5px; font: 1rem/1.4 system-ui, sans-serif; color: #1c2730; background: #fff; }
+  textarea { resize: vertical; field-sizing: content; }
+  input.mine, textarea.mine { background: var(--mine); border-color: var(--mine-edge); }
+  input.blog, textarea.blog { background: var(--blog); border-color: var(--blog-edge); }
+  input.missing { background: var(--missing); border-color: var(--missing-edge); }
+  input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 3px solid #66b5dd; outline-offset: 1px; }
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; margin-bottom: 0.8rem; }
+  .compare > :first-child { grid-column: 1 / -1; margin: 0; font-size: 0.9rem; font-weight: 600; }
+  .compare .old { margin-top: 0.15rem; padding: 0.45rem 0.6rem; border: 1px dashed #93a4ae; border-radius: 5px; background: #eef2f4; overflow-wrap: anywhere; }
+  .compare .none { color: #5d6c75; font-style: italic; }
+  .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 0.4rem; font-weight: 600; }
+  fieldset { margin: 0 0 0.6rem; padding: 0.6rem 0.8rem 0.1rem; border: 1px solid #d5dee4; border-radius: 6px; }
+  legend { padding: 0 0.3rem; font-size: 0.85rem; color: #47565f; }
+  .row { display: grid; grid-template-columns: 2fr 1fr; gap: 0 0.8rem; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem; }
+  .actions button { padding: 0.5rem 1.1rem; border: 0; border-radius: 6px; background: var(--blue); color: #fff; font: inherit; cursor: pointer; }
+  .actions button:disabled { background: #93a4ae; cursor: default; }
+  .status { font-size: 0.95rem; } .status.error { color: #b3261e; }
+  @media (max-width: 800px) { .card { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header><div>
+  <span class="tabs" id="tabs"></span>
+  <span id="legend"></span>
+</div></header>
+<main id="main">Loading…</main>
+<datalist id="known"></datalist>
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter((c) => c != null));
+  return node;
+};
+const TABS = {
+  names: ['Names', 'On the left is what the blog said, on the right what the new page says. Check the orange fields and fix what is wrong. Clear a field to show nothing. Nothing counts as checked until you press the button.'],
+  restaurants: ['Restaurants', 'Places you linked that miss a map pin, a city or a name. Paste a Google Maps link and save: it fills in the pin, and the name if empty. To keep the website as the link, type the latitude and longitude instead. Saving takes a place off this list, even if something is still missing.'],
+  dishes: ['No restaurant', 'Dishes without a place. Fill in the ones you remember and leave the rest.'],
+};
+const LEGENDS = {
+  names: [['mine', 'Written by Claude'], ['blog', 'From your blog']],
+  restaurants: [['missing', 'Missing'], ['blog', 'Already known']],
+  dishes: [['missing', 'Missing']],
+};
+let data;
+let tab = location.hash.slice(1) in TABS ? location.hash.slice(1) : 'names';
+
+async function save(path, body) {
+  const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const result = await r.json();
+  if (!r.ok) throw new Error(result.error);
+  return result;
+}
+
+function field(label, value, cls, { long = false, list, ...props } = {}) {
+  const input = el(long ? 'textarea' : 'input', { value: value ?? '', className: cls, ...props });
+  if (list) input.setAttribute('list', list);
+  if (long) input.rows = Math.max(1, Math.ceil((value ?? '').length / 70));
+  return [el('label', {}, label, input), input];
+}
+
+// A field with what the old blog said on its left.
+function compared(label, old, value, cls, props) {
+  const [, input] = field(label, value, cls, props);
+  input.setAttribute('aria-label', label);
+  return [el('div', { className: 'compare' }, el('span', {}, label),
+    el('div', { className: old ? 'old' : 'old none', dir: 'auto' }, old || 'nothing'), input), input];
+}
+
+function photos(dishes) {
+  const [first] = dishes;
+  return el('div', { className: 'photos' },
+    el('a', { className: 'photo', href: `/photo/full/${first.photo}`, target: '_blank' },
+      el('img', { src: `/photo/thumb/${first.photo}`, alt: '', loading: 'lazy' })),
+    ...dishes.map((d) => el('p', {},
+      [d.name, d.eaten_on].filter(Boolean).join(' · '), d.name || d.eaten_on ? ' ' : '',
+      d.old ? el('a', { href: `https://davidsimoesfood.wordpress.com/?p=${d.id}`, target: '_blank' }, 'old post') : null)));
+}
+
+function actions(card, entry, label, onSave) {
+  const button = el('button', { type: 'submit' }, label);
+  const status = el('span', { className: 'status' });
+  status.setAttribute('role', 'status');
+  card.append(el('div', { className: 'actions' }, button, status));
+  card.addEventListener('input', () => { button.disabled = false; card.dataset.unsaved = ''; });
+  card.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    button.disabled = true;
+    status.className = 'status';
+    status.textContent = 'Saving…';
+    try {
+      status.textContent = await onSave();
+      entry.done = true;
+      delete card.dataset.unsaved;
+      card.parentElement.classList.add('done');
+    } catch (err) {
+      button.disabled = false;
+      status.className = 'status error';
+      status.textContent = `Not saved: ${err.message}`;
+    }
+    tabs();
+  });
+}
+
+function nameCard(d) {
+  const form = el('form');
+  const wrote = (item, f) => (item.unchecked ?? '').split(',').includes(f);
+  const cls = (mine, value) => (mine ? 'mine' : value ? 'blog' : '');
+  form.append(el('div', { className: 'columns' }, el('span', {}, 'Before (blog)'), el('span', {}, 'Now')));
+  const [titleLabel, title] = compared('Title', d.before, d.title, cls(d.items.some((i) => wrote(i, 'title')), d.title));
+  form.append(titleLabel);
+  const many = d.items.length > 1;
+  const inputs = d.items.map((item, n) => {
+    const box = many ? el('fieldset', {}, el('legend', {}, `Dish ${n + 1}`)) : form;
+    const add = (key, label, long) => {
+      const [l, input] = compared(label, item.before[key], item[key], cls(wrote(item, key), item[key]), { long });
+      box.append(l);
+      return input;
+    };
+    const result = {
+      position: item.position,
+      name: many ? add('name', 'Name in our alphabet') : null,
+      original: add('original', 'Original script'),
+      meaning: add('meaning', 'English description', true),
+    };
+    // With a single dish there is no field for the blog's western spelling, so show it with the title.
+    if (!many && item.before.name) titleLabel.querySelector('.old').append(el('br'), `In the text: ${item.before.name}`);
+    if (many) form.append(box);
+    return result;
+  });
+  actions(form, d, 'Save & mark as checked', async () => {
+    await save('/names', {
+      id: d.id,
+      title: title.value,
+      items: inputs.map((i) => ({ position: i.position, name: i.name?.value ?? null, original: i.original.value, meaning: i.meaning.value })),
+    });
+    return '✓ Checked';
+  });
+  return el('article', { className: 'card' }, photos([{ id: d.id, photo: d.photo, old: d.old }]), form);
+}
+
+function placeCard(entry, dishes, values, path) {
+  const form = el('form');
+  const cls = (v) => (v == null || v === '' ? 'missing' : 'blog');
+  const inputs = {};
+  const add = (key, label, props) => {
+    const [l, input] = field(label, values[key], cls(values[key]), props);
+    inputs[key] = input;
+    return l;
+  };
+  form.append(
+    add('url', entry.url_dead ? 'Link (this one is dead)' : 'Link (website or Google Maps)'),
+    add('restaurant', 'Restaurant', { list: path === '/dish-place' ? 'known' : undefined }),
+    el('div', { className: 'row' }, add('city', 'City'), add('country', 'Country (PT, JP…)', { maxLength: 2 })),
+    el('div', { className: 'row' }, add('lat', 'Latitude'), add('lng', 'Longitude')),
+  );
+  if (entry.url_dead) inputs.url.className = 'missing';
+  actions(form, entry, 'Save', async () => {
+    const saved = await save(path, { id: entry.id, ...Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, i.value])) });
+    for (const [k, i] of Object.entries(inputs)) {
+      i.value = saved[k] ?? '';
+      i.className = cls(saved[k]);
+    }
+    const left = [['restaurant', 'name'], ['city', 'city'], ['country', 'country'], ['lat', 'map pin']].filter(([k]) => saved[k] == null).map(([, l]) => l);
+    return left.length ? `✓ Saved, still no ${left.join(', ')}` : '✓ Saved';
+  });
+  return el('article', { className: 'card' }, photos(dishes), form);
+}
+
+function section(title, cards) {
+  return cards.length ? [el('h2', {}, `${title} (${cards.length})`), ...cards] : [];
+}
+
+function tabs() {
+  $('tabs').replaceChildren(...Object.entries(TABS).map(([key, [label]]) => {
+    const left = data[key].filter((e) => !e.done).length;
+    const b = el('button', { type: 'button', onclick: () => openTab(key) }, `${label} (${left})`);
+    b.setAttribute('aria-pressed', key === tab);
+    return b;
+  }));
+  $('legend').replaceChildren(...LEGENDS[tab].flatMap(([c, l]) => [el('span', { className: `key ${c}` }, l), ' ']));
+}
+
+function render() {
+  tabs();
+  const content = [];
+  if (tab === 'names') {
+    const level = (d) => {
+      const w = d.items.map((i) => i.unchecked ?? '').join();
+      return w.includes('meaning') ? 0 : w.includes('original') ? 1 : 2;
+    };
+    ['Check carefully: description written by Claude', 'Original script written by Claude', 'Quick look: only names in our alphabet']
+      .forEach((t, n) => content.push(...section(t, data.names.filter((d) => level(d) === n).map(nameCard))));
+  } else if (tab === 'restaurants') {
+    content.push(...data.restaurants.map((r) => placeCard(r, r.dishes, { ...r, restaurant: r.name }, '/restaurant')));
+  } else {
+    const group = (d) => (d.tags?.includes('homemade') ? 2 : d.tags?.includes('not my photo') ? 1 : 0);
+    ['Your own photos', 'Not your photo', 'Homemade (nothing to do)']
+      .forEach((t, n) => content.push(...section(t, data.dishes.filter((d) => group(d) === n).map((d) => placeCard(d, [d], {}, '/dish-place')))));
+  }
+  $('main').replaceChildren(el('p', { className: 'intro' }, TABS[tab][1]), ...(content.length ? content : ['All done here.']));
+}
+
+const unsaved = () => document.querySelector('[data-unsaved]');
+addEventListener('beforeunload', (e) => { if (unsaved()) e.preventDefault(); });
+
+function openTab(key) {
+  if (unsaved() && !confirm('You have changes that are not saved. Leave them?')) return;
+  tab = key;
+  location.hash = key;
+  load();
+}
+
+async function load() {
+  data = await (await fetch('/data')).json();
+  if (data.names.some((d) => d.before === undefined)) {
+    $('main').textContent = 'The review page was updated. Press Ctrl+C in its terminal, run "python3 food/food.py review" again, and reload.';
+    return;
+  }
+  const known = new Set(data.known.map((k) => k.name));
+  $('known').replaceChildren(...[...known].map((value) => el('option', { value })));
+  render();
+  scrollTo(0, 0);
+}
+load();
+</script>
+</body>
+</html>

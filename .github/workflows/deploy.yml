@@ -38,6 +38,9 @@ jobs:
         run: |
           npm ci
           npx ng build --configuration production --base-href=https://david-simoes.org/
+          # GitHub Pages has no SPA fallback: give the /food route its own page.
+          mkdir dist/Portfolio/browser/food
+          cp dist/Portfolio/browser/index.html dist/Portfolio/browser/food/
 
       # Files on main that don't come from the Angular build. Everything else
       # on main is replaced by the fresh build, so stale bundles and deleted
