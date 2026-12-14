@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Food editor</title>
+<style>
+  :root { --blue: #0077b6; --line: #d5dee4; --soft: #47565f; --red: #b3261e; }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 16px/1.45 system-ui, sans-serif; color: #1c2730; background: #f3f6f8; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  button { padding: 0.45rem 0.9rem; border: 1px solid var(--blue); border-radius: 6px; background: #fff; color: var(--blue); cursor: pointer; }
+  button.primary { background: var(--blue); color: #fff; }
+  button.danger { border-color: var(--red); color: var(--red); }
+  button:disabled { opacity: 0.5; cursor: default; }
+  :focus-visible { outline: 3px solid #66b5dd; outline-offset: 1px; }
+  input, textarea, select { padding: 0.45rem 0.6rem; border: 1px solid #b9c6ce; border-radius: 5px; background: #fff; }
+  header { position: sticky; top: 0; z-index: 2; background: #fff; border-bottom: 1px solid var(--line); }
+  header > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; max-width: 1250px; margin: 0 auto; padding: 0.7rem 1rem; }
+  header input { flex: 1; min-width: 12rem; }
+  [aria-pressed=true] { background: var(--blue); color: #fff; }
+  main { max-width: 1250px; margin: 0 auto; padding: 1rem; }
+  #count { margin-bottom: 0.8rem; color: var(--soft); }
+  #list { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 0.7rem; }
+  .entry { display: flex; gap: 0.8rem; align-items: center; padding: 0.5rem; border-color: var(--line); color: inherit; text-align: left; }
+  .entry:hover { border-color: var(--blue); }
+  .entry img { flex: none; width: 84px; height: 84px; object-fit: cover; border-radius: 5px; background: #e6ecef; }
+  .entry span { min-width: 0; overflow-wrap: anywhere; }
+  .entry small { display: block; color: var(--soft); }
+  dialog { width: min(960px, 96vw); max-height: 94vh; margin: auto; padding: 0; border: 0; border-radius: 10px; }
+  dialog::backdrop { background: rgb(0 0 0 / 0.5); }
+  form { padding: 1.2rem; }
+  form h2 { margin-bottom: 0.8rem; font-size: 1.25rem; }
+  .columns { display: grid; grid-template-columns: 280px 1fr; gap: 1.2rem; }
+  .columns img { display: block; width: 100%; margin-bottom: 0.6rem; border-radius: 6px; background: #e6ecef; }
+  label, .group { display: block; margin-bottom: 0.7rem; font-size: 0.88rem; color: var(--soft); }
+  label > input, label > textarea, label > select { display: block; width: 100%; margin-top: 0.15rem; font-size: 1rem; color: #1c2730; }
+  label.check { display: flex; gap: 0.5rem; align-items: center; font-size: 1rem; color: inherit; }
+  label.check input { width: auto; margin: 0; }
+  textarea { resize: vertical; field-sizing: content; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 0.8rem; }
+  fieldset { margin-bottom: 0.8rem; padding: 0.6rem 0.8rem; border: 1px solid var(--line); border-radius: 6px; }
+  legend { padding: 0 0.3rem; font-size: 0.88rem; color: var(--soft); }
+  fieldset label:last-child { margin-bottom: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.2rem 0 0.4rem; }
+  .chips button { padding: 0.2rem 0.6rem; border-radius: 99px; }
+  .blog { margin-top: 0.8rem; font-size: 0.9rem; color: var(--soft); white-space: pre-line; overflow-wrap: anywhere; }
+  .actions { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 0.7rem; align-items: center; padding: 0.8rem 1.2rem; margin: 0 -1.2rem -1.2rem; background: #fff; border-top: 1px solid var(--line); }
+  .actions .danger { margin-left: auto; }
+  #error { color: var(--red); }
+  @media (max-width: 750px) { .columns { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header><div>
+  <button type="button" data-tab="dishes">Dishes</button>
+  <button type="button" data-tab="restaurants">Restaurants</button>
+  <input type="search" id="search" aria-label="Search" placeholder="Search">
+  <select id="filter" aria-label="Show"></select>
+  <button type="button" class="primary" id="add">+ Add dish</button>
+</div></header>
+<main>
+  <p id="count" role="status">Loading…</p>
+  <div id="list"></div>
+</main>
+<dialog id="editor" aria-labelledby="heading"></dialog>
+<script>
+const HOMEMADE = 'homemade';
+const NOT_MY_PHOTO = 'not my photo';
+const FILTERS = {
+  dishes: {
+    'All dishes': () => true,
+    'No restaurant': (d) => !d.restaurant && !d.tags.includes(HOMEMADE),
+    'Homemade': (d) => d.tags.includes(HOMEMADE),
+    'Not our photo': (d) => d.tags.includes(NOT_MY_PHOTO),
+  },
+  restaurants: {
+    'All restaurants': () => true,
+    'Something missing': (r) => !r.checked && (r.lat == null || !r.city || !r.name),
+    'Without dishes': (r) => !r.dishes.length,
+  },
+};
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter((c) => c != null));
+  return node;
+};
+const normalize = (text) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').replace(/ł/gi, 'l').toLowerCase();
+const placeName = (r) => [r.name ?? r.url, r.city].filter(Boolean).join(', ');
+
+let data;
+let tab = 'dishes';
+let changed = false; // the open form has edits that are not saved
+let version = Date.now(); // makes the browser fetch replaced photos again
+
+// ---- List ----
+
+async function load() {
+  data = await (await fetch('/data')).json();
+  const restaurants = new Map(data.restaurants.map((r) => [r.id, r]));
+  const cuisines = new Map(data.cuisines.map((c) => [c.id, c.name]));
+  for (const r of data.restaurants) r.dishes = [];
+  for (const d of data.dishes) {
+    const r = restaurants.get(d.restaurant);
+    r?.dishes.push(d);
+    d.place = r ? placeName(r) : '';
+    d.search = normalize([d.name, d.place, d.date, ...d.cuisines.map((c) => cuisines.get(c)),
+      ...d.items.flatMap((i) => [i.name, i.original, i.meaning])].join(' '));
+  }
+  for (const r of data.restaurants) r.search = normalize([placeName(r), r.country, r.url, ...r.dishes.map((d) => d.name)].join(' '));
+  render();
+}
+
+function openTab(key) {
+  tab = key;
+  $('search').value = '';
+  $('filter').replaceChildren(...Object.keys(FILTERS[tab]).map((label) => el('option', {}, label)));
+  render();
+}
+
+function render() {
+  for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', b.dataset.tab === tab);
+  const words = normalize($('search').value).split(/\s+/);
+  const shown = data[tab].filter(FILTERS[tab][$('filter').value]).filter((e) => words.every((w) => e.search.includes(w)));
+  $('count').textContent = `${shown.length} of ${data[tab].length} ${tab}`;
+  $('list').replaceChildren(...shown.map(tab === 'dishes' ? dishEntry : restaurantEntry));
+}
+
+const thumb = (d) => el('img', { src: `/photo/thumb/${d.photo}?${version}`, alt: '', loading: 'lazy' });
+
+function dishEntry(d) {
+  return el('button', { type: 'button', className: 'entry', onclick: () => editDish(d) }, thumb(d),
+    el('span', {}, el('strong', {}, d.name), el('small', {}, d.date), el('small', {}, d.place)));
+}
+
+function restaurantEntry(r) {
+  const missing = [[r.name, 'name'], [r.city, 'city'], [r.lat, 'map pin']].filter(([v]) => v == null).map(([, l]) => l);
+  return el('button', { type: 'button', className: 'entry', onclick: () => editRestaurant(r) },
+    r.dishes.length ? thumb(r.dishes[0]) : null,
+    el('span', {}, el('strong', {}, placeName(r)), el('small', {}, `${r.dishes.length} ${r.dishes.length === 1 ? 'dish' : 'dishes'}`),
+      missing.length ? el('small', {}, `No ${missing.join(', ')}`) : null));
+}
+
+// ---- Forms ----
+
+async function post(path, body) {
+  const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const result = await r.json();
+  if (!r.ok) throw new Error(result.error);
+  return result;
+}
+
+function field(label, value, { long = false, ...props } = {}) {
+  const input = el(long ? 'textarea' : 'input', { value: value ?? '', ...props });
+  if (long) input.rows = 1;
+  return [el('label', {}, label, input), input];
+}
+
+function check(label, checked) {
+  const input = el('input', { type: 'checkbox', checked });
+  return [el('label', { className: 'check' }, input, label), input];
+}
+
+/** Opens a form in the dialog. `onSave` and `onDelete` send it to the server. */
+function openForm(heading, content, onSave, onDelete, question) {
+  const error = el('span', { id: 'error' });
+  error.setAttribute('role', 'alert');
+  const buttons = [el('button', { className: 'primary' }, 'Save'), el('button', { type: 'button', onclick: close }, 'Cancel')];
+  if (onDelete) buttons.push(el('button', { type: 'button', className: 'danger', onclick: () => confirm(question) && run(onDelete) }, 'Delete'));
+  const run = async (action) => {
+    error.textContent = '';
+    for (const b of buttons) b.disabled = true;
+    try {
+      await action();
+      changed = false;
+      $('editor').close();
+      version = Date.now();
+      await load();
+    } catch (e) {
+      error.textContent = `Not saved: ${e.message}`;
+    }
+    for (const b of buttons) b.disabled = false;
+  };
+  const form = el('form', { noValidate: true }, el('h2', { id: 'heading' }, heading), ...content,
+    el('div', { className: 'actions' }, buttons[0], buttons[1], error, buttons[2]));
+  form.addEventListener('input', () => { changed = true; });
+  form.addEventListener('submit', (e) => { e.preventDefault(); run(onSave); });
+  changed = false;
+  $('editor').replaceChildren(form);
+  $('editor').showModal();
+  $('editor').scrollTop = 0;
+}
+
+function close() {
+  if (changed && !confirm('Leave without saving your changes?')) return;
+  changed = false;
+  $('editor').close();
+}
+$('editor').addEventListener('cancel', (e) => { e.preventDefault(); close(); });
+addEventListener('beforeunload', (e) => { if (changed) e.preventDefault(); });
+
+function placeFields(r = {}) {
+  const inputs = {};
+  const add = (key, label, value, props) => {
+    const [l, input] = field(label, value, props);
+    inputs[key] = input;
+    return l;
+  };
+  const nodes = [
+    add('url', 'Link (a Google Maps link also fills in the name and map pin if they are empty)', r.url, { type: 'url' }),
+    add('restaurant', 'Name', r.name),
+    el('div', { className: 'row' }, add('city', 'City', r.city), add('country', 'Country (two letters, such as PT or JP)', r.country, { maxLength: 2 })),
+    el('div', { className: 'row' }, add('lat', 'Latitude', r.lat), add('lng', 'Longitude', r.lng)),
+  ];
+  return [nodes, () => Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, i.value]))];
+}
+
+function itemFields(items) {
+  const list = el('div');
+  const rows = [];
+  const refresh = () => rows.forEach((row, n) => {
+    const several = rows.length > 1;
+    row.box.firstChild.textContent = several ? `Dish ${n + 1}` : 'Description';
+    row.nameLabel.hidden = row.remove.hidden = !several;
+  });
+  const add = (item = {}) => {
+    const [nameLabel, name] = field('Name in our alphabet', item.name);
+    const [originalLabel, original] = field('Original script (empty if it uses our alphabet)', item.original, { dir: 'auto' });
+    const [meaningLabel, meaning] = field('English description', item.meaning, { long: true });
+    const row = { nameLabel, name, original, meaning };
+    row.remove = el('button', { type: 'button', onclick: () => { rows.splice(rows.indexOf(row), 1); row.box.remove(); changed = true; refresh(); } }, 'Remove this dish');
+    row.box = el('fieldset', {}, el('legend'), nameLabel, originalLabel, meaningLabel, row.remove);
+    rows.push(row);
+    list.append(row.box);
+    refresh();
+  };
+  (items.length ? items : [{}]).forEach(add);
+  const more = el('button', { type: 'button', onclick: () => { add(); changed = true; } }, '+ Another dish in this photo');
+  return [el('div', { className: 'group' }, list, more),
+    () => rows.map((r) => ({ name: r.name.value, original: r.original.value, meaning: r.meaning.value }))];
+}
+
+function cuisineFields(ids) {
+  const chosen = ids.map((id) => data.cuisines.find((c) => c.id === id));
+  const chips = el('div', { className: 'chips' });
+  const select = el('select', {}, el('option', { value: '' }, 'Add a cuisine…'), el('option', { value: 'new' }, 'New cuisine…'),
+    ...data.cuisines.map((c) => el('option', { value: c.id }, `${c.flag ?? ''} ${c.name}`)));
+  const refresh = () => chips.replaceChildren(...chosen.map((c) => {
+    const b = el('button', { type: 'button', onclick: () => { chosen.splice(chosen.indexOf(c), 1); changed = true; refresh(); } }, `${c.flag ?? ''} ${c.name} ✕`);
+    b.setAttribute('aria-label', `Remove ${c.name}`);
+    return b;
+  }));
+  select.addEventListener('change', () => {
+    let cuisine = data.cuisines.find((c) => c.id === Number(select.value));
+    if (select.value === 'new') {
+      const name = prompt('Name of the new cuisine')?.trim();
+      cuisine = name && (data.cuisines.find((c) => normalize(c.name) === normalize(name)) ?? { name, flag: prompt('Flag emoji (can be empty)') });
+    }
+    if (cuisine && !chosen.some((c) => c.name === cuisine.name)) chosen.push(cuisine);
+    select.value = '';
+    refresh();
+  });
+  refresh();
+  return [el('div', { className: 'group' }, el('label', {}, 'Cuisine', select), chips), () => chosen.map((c) => c.id ?? { name: c.name, flag: c.flag })];
+}
+
+function restaurantFields(id) {
+  const select = el('select', {}, el('option', { value: '' }, 'None'), el('option', { value: 'new' }, 'New restaurant…'),
+    ...data.restaurants.map((r) => el('option', { value: r.id }, placeName(r))));
+  select.value = id ?? '';
+  const [nodes, read] = placeFields();
+  const box = el('fieldset', { hidden: true }, el('legend', {}, 'New restaurant'), ...nodes);
+  select.addEventListener('change', () => { box.hidden = select.value !== 'new'; });
+  return [el('div', {}, el('label', {}, 'Restaurant', select), box),
+    () => (select.value === 'new' ? read() : Number(select.value) || null)];
+}
+
+const base64 = (file) => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(reader.result.split(',')[1]);
+  reader.onerror = () => reject(reader.error);
+  reader.readAsDataURL(file);
+});
+
+function editDish(d) {
+  const today = new Date().toLocaleDateString('sv'); // YYYY-MM-DD
+  const isNew = !d;
+  d ??= { name: '', date: today, items: [], cuisines: [], tags: [] };
+  const image = el('img', { alt: '', hidden: isNew, src: isNew ? '' : `/photo/full/${d.photo}?${version}` });
+  const [photoLabel, photo] = field(isNew ? 'Photo' : 'Replace the photo', '', { type: 'file', accept: 'image/*' });
+  photo.addEventListener('change', () => {
+    if (!photo.files[0]) return;
+    image.src = URL.createObjectURL(photo.files[0]);
+    image.hidden = false;
+  });
+  const [notMineLabel, notMine] = check('Not our photo', d.tags.includes(NOT_MY_PHOTO));
+  const [homemadeLabel, homemade] = check('Homemade', d.tags.includes(HOMEMADE));
+  const [titleLabel, title] = field('Title, in our alphabet', d.name);
+  const [dateLabel, date] = field('Date (the site shows the month and year)', d.date, { type: 'date' });
+  const [recipeLabel, recipe] = field('Recipe link', d.recipe, { type: 'url' });
+  const [itemNodes, items] = itemFields(d.items);
+  const [cuisineNodes, cuisines] = cuisineFields(d.cuisines);
+  const [restaurantNodes, restaurant] = restaurantFields(d.restaurant);
+  openForm(isNew ? 'New dish' : d.name, [el('div', { className: 'columns' },
+    el('div', {}, image, photoLabel, notMineLabel, homemadeLabel,
+      d.blog_text ? el('p', { className: 'blog' }, el('strong', {}, 'On the old blog:'), `\n${d.blog_text}`) : null),
+    el('div', {}, titleLabel, itemNodes, cuisineNodes, restaurantNodes, el('div', { className: 'row' }, dateLabel, recipeLabel)))],
+  async () => post('/dish', {
+    id: d.id,
+    name: title.value,
+    date: date.value,
+    recipe: recipe.value,
+    items: items(),
+    cuisines: cuisines(),
+    restaurant: restaurant(),
+    tags: [...d.tags.filter((t) => t !== HOMEMADE && t !== NOT_MY_PHOTO), ...(homemade.checked ? [HOMEMADE] : []), ...(notMine.checked ? [NOT_MY_PHOTO] : [])],
+    photo: photo.files[0] ? await base64(photo.files[0]) : null,
+  }),
+  isNew ? null : () => post('/dish/delete', { id: d.id }), `Delete "${d.name}" and its photo?`);
+}
+
+function editRestaurant(r) {
+  const [nodes, read] = placeFields(r);
+  const [deadLabel, dead] = check('The link no longer works, so hide it on the site', Boolean(r.url_dead));
+  openForm(placeName(r), [...nodes, deadLabel,
+    el('p', { className: 'blog' }, r.dishes.length ? `Dishes: ${r.dishes.map((d) => d.name).join(', ')}` : 'No dishes use this restaurant.')],
+  () => post('/restaurant', { id: r.id, url_dead: dead.checked, ...read() }),
+  r.dishes.length ? null : () => post('/restaurant/delete', { id: r.id }), `Delete "${placeName(r)}"?`);
+}
+
+for (const b of document.querySelectorAll('[data-tab]')) b.addEventListener('click', () => openTab(b.dataset.tab));
+$('search').addEventListener('input', render);
+$('filter').addEventListener('change', render);
+$('add').addEventListener('click', () => editDish());
+$('filter').append(...Object.keys(FILTERS.dishes).map((label) => el('option', {}, label)));
+load();
+</script>
+</body>
+</html>

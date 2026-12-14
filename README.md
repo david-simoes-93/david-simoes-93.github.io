@@ -31,18 +31,24 @@ Deployment is automatic: pushing to `david/angular` runs `.github/workflows/depl
 
 ## Food page
 
-`/food` is generated from a SQLite database, `food/food.db` (schema in `food/schema.sql`). Edit the database with any SQLite tool or with `food/food.py`, then commit the database together with the exported `src/app/food/dishes.json` and the photos.
+`/food` is generated from a SQLite database, `food/food.db` (schema in `food/schema.sql`).
+
+### Editing dishes
+
+The editor is a page that runs only on your machine. It needs Python 3.9+, and ImageMagick to add photos. From the root of the repository, run:
 
 ```bash
-# Add a dish: resizes the photo (needs ImageMagick) and reads name and coordinates from the Maps link
-python3 food/food.py add photo.jpg --name "Gai Tod" --original "ไก่ทอด" --meaning "Fried Chicken" \
-  --cuisine Thailand --date 2026-12-01 --url https://maps.app.goo.gl/... --city Aveiro --country PT
-
-# Regenerate dishes.json after editing the database directly
-python3 food/food.py export
-
-# Check names and fill in missing restaurants and locations on a local page, which saves to the database
-python3 food/food.py review
+python3 food/food.py edit
 ```
 
-In the review page, pasting a Google Maps link as a restaurant's link fills in its name and coordinates.
+It opens http://localhost:8765 in the browser. Press Ctrl+C in the terminal to stop it. There you can add, edit and delete dishes and restaurants, and replace photos. Pasting a Google Maps link for a restaurant fills in its name and map pin.
+
+Every save updates the database, the exported `src/app/food/dishes.json` and the photos. To publish the changes, commit them together:
+
+```bash
+git add food src/app/food src/assets/food
+git commit -m "Update dishes"
+git push
+```
+
+Dishes can also be added from the command line (`python3 food/food.py add --help`). After changing the database with another tool, run `python3 food/food.py export`.

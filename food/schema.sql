@@ -9,7 +9,7 @@ CREATE TABLE restaurants (
   country   TEXT,              -- ISO 3166-1 alpha-2
   lat       REAL,
   lng       REAL,
-  checked  INTEGER NOT NULL DEFAULT 0  -- 1 = reviewed, so not listed again even if something is missing
+  checked   INTEGER NOT NULL DEFAULT 0  -- 1 = reviewed, so the editor no longer lists it as incomplete
 );
 
 CREATE TABLE dishes (
@@ -30,7 +30,6 @@ CREATE TABLE dish_items (
   name      TEXT,              -- like dishes.name, only when the photo shows several dishes
   original  TEXT,              -- name in its own script, NULL when that is the western alphabet
   meaning   TEXT,              -- translation or description in English
-  unchecked TEXT,              -- fields written by Claude and not reviewed yet, e.g. 'title,original'
   PRIMARY KEY (dish_id, position)
 );
 
