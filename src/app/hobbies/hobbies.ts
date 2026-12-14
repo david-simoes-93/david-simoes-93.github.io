@@ -9,12 +9,6 @@ import { Component } from '@angular/core';
 export class Hobbies {
   hobbies = [
     {
-      title: 'Food Blog',
-      description:
-        'All the foods that the Wife and I have eaten across the globe.',
-      link: 'food',
-    },
-    {
       title: 'Book Worm',
       description: 'Check out my library!',
       link: 'https://www.dropbox.com/scl/fo/enfsavuyqljv7qtxmd3z0/APWFsfzZ463IMsK8cO56Wlo?rlkey=216sny1ud0evgi6mzi3rxwhhi&dl=0',
