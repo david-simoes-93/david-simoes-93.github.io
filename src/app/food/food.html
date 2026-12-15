@@ -21,6 +21,7 @@
       <input #mine type="checkbox" [checked]="onlyMine()" (change)="onlyMine.set(mine.checked)" />
       Only our own photos
     </label>
+    <button type="button" class="random" [disabled]="!visible().length" (click)="openRandom()">🎲 Random dish</button>
   </form>
 
   <p class="count" aria-live="polite">
@@ -128,11 +129,28 @@
     </nav>
   }
 
-  <dialog #dialog aria-label="Photo" (click)="closePhoto()" (close)="opened.set(undefined)">
+  <dialog #dialog aria-label="Photo" (click)="closePhoto()" (close)="opened.set(undefined); shuffling.set(false)">
     @if (opened(); as dish) {
       <img [src]="'assets/food/full/' + dish.photo" [alt]="dish.name" />
       <p>{{ dish.name }}</p>
-      <button type="button" aria-label="Close photo">&times;</button>
+      <p class="info">
+        @if (dish.items.length === 1 && dish.items[0].meaning) {
+          <span>{{ dish.items[0].meaning }}</span>
+        }
+        <span>
+          @for (c of dish.cuisines; track c.id) {
+            {{ c.flag }} {{ c.name }}
+          }
+        </span>
+        @if (dish.restaurant; as r) {
+          <span>{{ r.name }}{{ r.name && r.location ? ', ' : '' }}{{ r.location }}</span>
+        }
+        <span>{{ dish.date | date: 'MMMM y' }}</span>
+      </p>
+      @if (shuffling()) {
+        <button type="button" class="again" (click)="$event.stopPropagation(); openRandom()">🎲 Another one</button>
+      }
+      <button type="button" class="close" aria-label="Close photo">&times;</button>
     }
   </dialog>
 </main>

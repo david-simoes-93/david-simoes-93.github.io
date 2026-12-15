@@ -116,6 +116,8 @@ export class Food {
   readonly cuisine = signal(this.params.get('cuisine') ?? '');
   readonly onlyMine = signal(this.params.has('mine'));
   readonly opened = signal<Card | undefined>(undefined);
+  /** Whether the open photo was picked at random, which offers another pick. */
+  readonly shuffling = signal(false);
 
   readonly visible = computed(() => {
     const words = normalize(this.query()).split(/\s+/).filter(Boolean);
@@ -179,8 +181,19 @@ export class Food {
   }
 
   openPhoto(card: Card) {
+    this.shuffling.set(false);
     this.opened.set(card);
     this.dialog().nativeElement.showModal();
+  }
+
+  /** Opens a random dish among those the filters show, never the one already open. */
+  openRandom() {
+    const pool = this.visible().filter((d) => d !== this.opened() || this.visible().length === 1);
+    if (!pool.length) return;
+    this.shuffling.set(true);
+    this.opened.set(pool[Math.floor(Math.random() * pool.length)]);
+    const dialog = this.dialog().nativeElement;
+    if (!dialog.open) dialog.showModal();
   }
 
   closePhoto() {

@@ -49,6 +49,21 @@
   gap: 0.4rem;
 }
 
+.random {
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--main-blue);
+  border-radius: 0.5rem;
+  background: var(--main-blue);
+  color: #fff;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.random:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .count {
   margin: 1rem 0;
   text-align: center;
@@ -247,6 +262,7 @@ dialog {
   color: #fff;
   text-align: center;
   cursor: zoom-out;
+  outline: none;
 }
 
 dialog::backdrop {
@@ -256,7 +272,8 @@ dialog::backdrop {
 dialog img {
   display: block;
   max-width: 95vw;
-  max-height: 85vh;
+  max-height: 75vh;
+  margin: 0 auto;
   border-radius: 0.5rem;
 }
 
@@ -265,7 +282,27 @@ dialog p {
   font-size: 1.1rem;
 }
 
-dialog button {
+dialog .info {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 1rem;
+  padding-top: 0;
+  font-size: 0.95rem;
+  color: #ddd;
+}
+
+dialog .again {
+  padding: 0.5rem 1rem;
+  border: 1px solid #fff;
+  border-radius: 0.5rem;
+  background: none;
+  color: #fff;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+dialog .close {
   position: absolute;
   top: 0.5rem;
   right: 0.5rem;
